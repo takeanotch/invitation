@@ -9,7 +9,9 @@ import {
   ConfirmDialog,
   DataTable,
   Dropzone,
+  Field,
   Segmented,
+  Select,
   StatLine,
   Tabs,
   useNotify,
@@ -109,8 +111,8 @@ function FileBox({ kind, sheet }: { kind: Kind; sheet: ReturnType<typeof useShee
   const help =
     kind === "tables" ? (
       <>
-        Colonnes : <b>Numéro</b>, <b>Nom</b>, <b>Places</b> (et <b>Description</b> si besoin). Le nom de chaque table commencera toujours par son
-        numéro, par exemple « 14 ACANTACEAE ». Une table qui existe déjà avec ce numéro est mise à jour, sinon elle est créée.
+        Colonnes : <b>Nom</b> et <b>Places</b> (et <b>Description</b> si besoin). Le numéro se trouve dans le nom : chaque nom commence par le
+        numéro de la table, par exemple « 14 ACANTACEAE ». Une table qui existe déjà avec ce numéro est mise à jour, sinon elle est créée.
       </>
     ) : (
       <>
@@ -263,10 +265,29 @@ const statusCell = <T extends { status: RowStatus; warnings?: string[] }>(r: T) 
 /* ---------------------------------- Tables ---------------------------------- */
 
 function TablesImport() {
-  const { tables, reload } = useStore();
+  const { tables, reload, profiles, me } = useStore();
   const sheet = useSheet();
   const toast = useNotify();
-  const plan = useMemo(() => (sheet.file ? planTables(sheet.file.rows, tables) : null), [sheet.file, tables]);
+  // À qui appartiennent les tables importées : « shared » = partagée (tout le monde)
+  const [owner, setOwner] = useState("shared");
+  const ownerId = owner === "shared" ? null : owner;
+  const ownerOptions = useMemo(
+    () => [
+      { value: "shared", label: "Partagée — tout le monde" },
+      ...profiles
+        .filter((p) => p.active && p.role !== "service")
+        .map((p) => ({ value: p.id, label: p.id === me?.id ? `Moi (${p.full_name || p.email})` : p.full_name || p.email })),
+    ],
+    [profiles, me],
+  );
+  const ownerLabel = useMemo(() => {
+    const names = new Map(profiles.map((p) => [p.id, p.full_name || p.email]));
+    return (id: string | null) => (id ? `réservée à ${names.get(id) ?? "un compte inconnu"}` : "partagée");
+  }, [profiles]);
+  const plan = useMemo(
+    () => (sheet.file ? planTables(sheet.file.rows, tables, ownerId, ownerLabel) : null),
+    [sheet.file, tables, ownerId, ownerLabel],
+  );
 
   const columns: Column<TablePlanRow>[] = [
     { key: "line", header: "Ligne", width: "70px", sort: (r) => r.line, cell: (r) => <span className="tabular-nums text-muted">{r.line}</span>, mobile: "aside" },
@@ -280,17 +301,25 @@ function TablesImport() {
   return (
     <>
       <FileBox kind="tables" sheet={sheet} />
+      <Card>
+        <Field
+          label="Ces tables appartiennent à"
+          hint="Partagée : tout le monde peut y placer des invités. Sinon, seule cette personne (et l'admin) la voit. S'applique à toutes les tables du fichier, nouvelles ou déjà existantes."
+        >
+          <Select value={owner} onChange={(v) => setOwner(v)} options={ownerOptions} />
+        </Field>
+      </Card>
       {plan?.error && <Alert tone="bad">{plan.error}</Alert>}
       {plan && !plan.error && (
         <Preview
-          key={sheet.file!.key}
+          key={`${sheet.file!.key}-${owner}`}
           kind="tables"
           fileKey={sheet.file!.key}
           rows={plan.rows}
           columns={columns}
           onImport={async (chosen) => {
             try {
-              const r = await sendImport("tables", tableActions(chosen));
+              const r = await sendImport("tables", tableActions(chosen, ownerId));
               await reload();
               if (r.errors.length) toast.warning(`Import partiel : ${r.created} créées, ${r.updated} modifiées`, { description: r.errors.join("\n") });
               else toast.success(`Tables importées : ${r.created} créées, ${r.updated} modifiées`);

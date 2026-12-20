@@ -63,16 +63,25 @@ export type TablePlanRow = {
   message: string;
 };
 
+/** Le numéro de la table se trouve dans son nom (« 14 ACANTACEAE ») : pas de colonne Numéro. */
 export const TABLE_COLUMNS = {
-  number: ["numero", "num", "n", "no", "n de table", "numero de table", "numero table"],
   name: ["nom", "nom de la table", "table", "nom table", "categorie", "table categorie"],
   capacity: ["places", "place", "capacite", "nombre de places", "nb places"],
   description: ["description", "notes", "note"],
 };
 
-export function planTables(rows: string[][], existing: ReceptionTable[]): { rows: TablePlanRow[]; error: string | null } {
-  const head = findHeader(rows, TABLE_COLUMNS, ["name"]) ?? findHeader(rows, TABLE_COLUMNS, ["number"]);
-  if (!head) return { rows: [], error: "Colonnes introuvables. La première ligne doit contenir au moins « Numéro » et « Nom » (et « Places »)." };
+/**
+ * @param owner propriétaire choisi pour les tables importées (null = partagée)
+ * @param ownerLabel nom lisible d'un propriétaire, pour l'aperçu
+ */
+export function planTables(
+  rows: string[][],
+  existing: ReceptionTable[],
+  owner: string | null = null,
+  ownerLabel: (id: string | null) => string = (id) => (id ? "réservée" : "partagée"),
+): { rows: TablePlanRow[]; error: string | null } {
+  const head = findHeader(rows, TABLE_COLUMNS, ["name"]);
+  if (!head) return { rows: [], error: "Colonnes introuvables. La première ligne doit contenir « Nom » (le nom de la table avec son numéro, ex. « 14 ACANTACEAE ») et « Places »." };
   const { header, idx } = head;
 
   const byNumber = new Map<number, ReceptionTable[]>();
@@ -85,19 +94,18 @@ export function planTables(rows: string[][], existing: ReceptionTable[]): { rows
 
   rows.slice(header + 1).forEach((r, k) => {
     const line = header + k + 2;
-    const rawNum = cell(r, idx.number);
     const rawName = cell(r, idx.name);
     const rawCap = cell(r, idx.capacity);
     const description = cell(r, idx.description) || null;
-    if (!rawNum && !rawName && !rawCap) return; // ligne vide
+    if (!rawName && !rawCap) return; // ligne vide
 
-    const number = rawNum ? (/^\d{1,4}$/.test(rawNum) ? Number(rawNum) : null) : tableNumber(rawName);
+    const number = tableNumber(rawName);
     const capacity = rawCap === "" ? null : /^\d+$/.test(rawCap) ? Number(rawCap) : NaN;
     const row: TablePlanRow = { line, number, name: "", capacity: capacity === null || Number.isNaN(capacity) ? null : capacity, description, status: "error", existing: null, changes: [], message: "" };
 
     if (number === null) {
       row.name = rawName;
-      row.message = rawNum ? `Numéro « ${rawNum} » invalide` : "Numéro de table manquant (le nom doit commencer par le numéro)";
+      row.message = rawName ? "Le nom doit commencer par le numéro de la table (ex. « 14 ACANTACEAE »)" : "Nom de table manquant";
       return out.push(row);
     }
     row.name = tableName(number, rawName);
@@ -121,13 +129,14 @@ export function planTables(rows: string[][], existing: ReceptionTable[]): { rows
     if (!ex) {
       row.status = "create";
       if (row.capacity === null) row.capacity = 10;
-      row.message = `Nouvelle table, ${row.capacity} places`;
+      row.message = `Nouvelle table, ${row.capacity} places, ${ownerLabel(owner)}`;
       return out.push(row);
     }
     if (ex.name !== row.name) row.changes.push(`Nom : ${ex.name} → ${row.name}`);
     if (row.capacity !== null && ex.capacity !== row.capacity) row.changes.push(`Places : ${ex.capacity} → ${row.capacity}`);
     if (ex.position !== number) row.changes.push(`Ordre : ${ex.position} → ${number}`);
     if (description !== null && (ex.description ?? "") !== description) row.changes.push("Description modifiée");
+    if ((ex.owner_id ?? null) !== owner) row.changes.push(`Propriétaire : ${ownerLabel(ex.owner_id ?? null)} → ${ownerLabel(owner)}`);
     row.status = row.changes.length ? "update" : "same";
     row.message = row.changes.length ? row.changes.join(" · ") : "Déjà à jour";
     out.push(row);
@@ -136,11 +145,11 @@ export function planTables(rows: string[][], existing: ReceptionTable[]): { rows
 }
 
 /** Ce que l'API reçoit pour les lignes cochées */
-export function tableActions(rows: TablePlanRow[]) {
+export function tableActions(rows: TablePlanRow[], owner: string | null = null) {
   return {
     create: rows
       .filter((r) => r.status === "create")
-      .map((r) => ({ name: r.name, capacity: r.capacity ?? 10, position: r.number!, description: r.description })),
+      .map((r) => ({ name: r.name, capacity: r.capacity ?? 10, position: r.number!, description: r.description, owner_id: owner })),
     update: rows
       .filter((r) => r.status === "update" && r.existing)
       .map((r) => ({
@@ -148,6 +157,7 @@ export function tableActions(rows: TablePlanRow[]) {
         patch: {
           name: r.name,
           position: r.number!,
+          owner_id: owner,
           ...(r.capacity !== null ? { capacity: r.capacity } : {}),
           ...(r.description !== null ? { description: r.description } : {}),
         },

@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 type Row = Record<string, unknown>;
 type Body = { op?: string; create?: Row[]; update?: { id?: string; patch?: Row }[] };
 
-const TAB = ["name", "capacity", "position", "description"];
+const TAB = ["name", "capacity", "position", "description", "owner_id"];
 const INV_CREATE = ["name", "category", "places", "kind", "table_id", "phone", "notes"];
 const INV_UPDATE = ["name", "category", "places", "table_id", "phone", "notes"];
 const MAX = 2000;
@@ -58,14 +58,19 @@ export async function POST(req: Request) {
   const db = supabaseAdmin();
 
   if (b.op === "tables") {
+    // Propriétaire : null = table partagée ; sinon un compte actif admin ou client
+    const pr = await db.from("profiles").select("id").eq("active", true).in("role", ["admin", "client"]);
+    if (pr.error) return bad(pr.error.message);
+    const owners = new Set((pr.data ?? []).map((x) => x.id as string));
     const rows = create.map((r) => pick(r, TAB));
     for (const r of [...rows, ...update.map((u) => pick(u.patch, TAB))]) {
+      if ("owner_id" in r && r.owner_id !== null && !owners.has(String(r.owner_id))) return bad("Propriétaire de table inconnu ou inactif.");
       if ("name" in r && !hasNumber(r.name)) return bad(`Le nom de table « ${String(r.name ?? "")} » doit commencer par son numéro.`);
       if ("capacity" in r && !(Number.isInteger(r.capacity) && (r.capacity as number) >= 0)) return bad("Nombre de places invalide.");
     }
     let created = 0;
     if (rows.length) {
-      const ins = await db.from("reception_tables").insert(rows.map((r) => ({ ...r, owner_id: null }))).select("id");
+      const ins = await db.from("reception_tables").insert(rows.map((r) => ({ owner_id: null, ...r }))).select("id");
       if (ins.error) return bad(ins.error.message);
       created = ins.data?.length ?? 0;
     }
