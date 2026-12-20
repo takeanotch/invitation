@@ -288,6 +288,8 @@ const MAIN: NavEntry[] = [
 ];
 const ADMIN: NavEntry[] = [
   { href: "/admin/comptes", label: "Comptes", icon: "users", need: "admin" },
+  // Import Excel des tables et des invités (avec aperçu avant d'enregistrer)
+  { href: "/admin/import", label: "Import Excel", icon: "upload", need: "admin" },
   // Paramètres : réservés à l'admin
   { href: "/admin/parametres", label: "Paramètres", icon: "settings", need: "admin" },
 ];
