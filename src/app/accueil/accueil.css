@@ -1,0 +1,49 @@
+/* Couleurs de l'app Android « Accueil Invités », posées sur les variables du kit my-ui. */
+.accueil {
+  --page: #f7f5f2;
+  --card: #ffffff;
+  --soft: #f1ece5;
+  --ink: #1c1917;
+  --ink-2: #1c1917;
+  --muted: #6b625a;
+  --faint: #6b625a;
+  --line: #e7e1d9;
+  --line-strong: #e7e1d9;
+  --accent: #b45309;
+  --on-accent: #ffffff;
+  --accent-100: #fdf1e3;
+  --accent-200: #f3d3ae;
+  --accent-600: #9a4708;
+  --ok: #146c3c;
+  --ok-bg: #e6f6ec;
+  --warn-ink: #8a3c07;
+  --warn-bg: #fff3df;
+  --bad: #b42318;
+  --bad-bg: #fdecec;
+  --inverse: #1c1917;
+  --on-inverse: #ffffff;
+}
+.dark .accueil {
+  --page: #0f1218;
+  --card: #171b23;
+  --soft: #232a36;
+  --ink: #e7eaf0;
+  --ink-2: #e7eaf0;
+  --muted: #a3abb9;
+  --faint: #a3abb9;
+  --line: #2a3140;
+  --line-strong: #2a3140;
+  --accent: #f0a14a;
+  --on-accent: #1a1206;
+  --accent-100: #2a2015;
+  --accent-200: #5b4122;
+  --accent-600: #f5b46c;
+  --ok: #63d6a0;
+  --ok-bg: #16322a;
+  --warn-ink: #f5c26b;
+  --warn-bg: #2f2716;
+  --bad: #ff8a80;
+  --bad-bg: #3a1d1f;
+  --inverse: #f3efe9;
+  --on-inverse: #1c1917;
+}

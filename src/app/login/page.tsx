@@ -580,7 +580,7 @@ import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Logo } from "@/components/Logo";
-import { Alert, Button, Field, Input, PasswordInput } from "@/components/my-ui";
+import { Alert, Button, ButtonLink, Field, Input, PasswordInput } from "@/components/my-ui";
 
 /* Couleurs du beige (colonne de droite sur desktop uniquement) */
 const PANEL_COLOR = "#EFEBE3";
@@ -702,6 +702,10 @@ export default function LoginPage() {
             <Suspense>
               <LoginForm />
             </Suspense>
+            {/* Accueil du jour J : vrai chargement de page (pas <Link>), nécessaire au mode hors ligne */}
+            <ButtonLink href="/accueil" variant="secondary" size="lg" icon="users" className="mt-3 w-full">
+              Accueil invités
+            </ButtonLink>
           </div>
 
           {/* Footer : centré sur mobile, à gauche sur desktop */}
